@@ -33,57 +33,24 @@ const HOLLOW_RESPONSES = [
 //API Integration. Please work T^T THIS THING IS MAKING ME PULL MY HAIR OUT! WHY WONT YOU WORK
 //updatd it so it shows an error instead of defaulting to any pre-cooked responses
 async function fetchGeminiResponse(messagesList) {
-  const API_KEY = import.meta.env.VITE_OPENROUTER_API_KEY;
-  
-    //new variables to add some context history to the convo, following the openroute role format
-    const formattedMessages = messagesList.map(msg => ({
-      role: msg.sender === 'user' ? 'user' : 'assistant',
-      content: msg.text
-    }));
-    
-    const response = await fetch(
-        "https://openrouter.ai/api/v1/chat/completions",
-        {
-        method: 'POST',
-        headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${API_KEY}`,
-            'HTTP-Referer': 'http://localhost:5173', 
-            'X-Title': 'Loneli Chatbot'
-        },
-        body: JSON.stringify({
-            model: "openrouter/free",
-            messages: [
-            {
-                role: "system",
-                    content: `You are Loneli, a warm, empathetic AI companion. 
-                Respond in 1-2 short sentences. Be gentle, inviting, and emotionally attuned. 
-                Never break character. 
-                Never mention you are an AI or a language model. 
-                Do NOT output system metadata, safety tags, or lines like 'User Safety:'.`
-            },
-            ...formattedMessages //send the full running thread!
-            ]
-        })
-        }
-    );
-  
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: messagesList }),
+  });
+
   if (!response.ok) {
-    const errorData = await response.json();
-    console.error('API Error:', response.status, errorData);
+    const errorData = await response.json().catch(() => ({}));
+    console.error("API Error:", response.status, errorData);
     throw new Error(`API returned ${response.status}`);
   }
-  
+
   const data = await response.json();
-  
-  if (data.choices && data.choices[0] && data.choices[0].message) {
-    let content = data.choices[0].message.content;
-    //clean out safety guardrail prefixes like "User Safety: safe" because its so annoying!!
-    content = content.replace(/^User Safety:\s*\w+/i, '').trim();
-    return content;
+  if (!data.reply) {
+    throw new Error("No response from API");
   }
-  
-  throw new Error('No response from API');
+
+  return data.reply;
 }
 
 
